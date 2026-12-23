@@ -5,18 +5,13 @@
 
 ;;; Usage:
 
-;; These tests are typically executed by a shell script, e.g:
+;; These tests are typically executed by the Makefile, e.g:
 ;;
-;;   ./tests/cycle-at-point-tests.sh
-;;
-;; If you wish to run this directly from the command line,
-;; you may use the following command:
-;;
-;;    emacs -batch -l ../recomplete/recomplete.el -l tests/cycle-at-point-tests.el -f ert-run-tests-batch-and-exit
+;;    make test
 ;;
 ;; TIP: to run tests on file change (on Linux).
 ;;
-;;    bash -c 'while true; do inotifywait -e close_write $(find . -name "*.el") ; emacs -batch -l ../recomplete/recomplete.el -l tests/cycle-at-point-tests.el -f ert-run-tests-batch-and-exit ; done'
+;;    bash -c 'while true; do inotifywait -e close_write $(find . -name "*.el") ; make test ; done'
 ;;
 
 ;;; Code:
