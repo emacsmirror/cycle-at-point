@@ -88,7 +88,7 @@ Each list item can contain keyword/value pairs:
 ;; Private Functions
 
 (defun cycle-at-point--cycle-words (cycle-data)
-  "Return (WORDS . (BEG . END)) for cycleable thing at point, or (nil . nil).
+  "Return (WORDS . (BEG . END)) for cycleable thing at point, or nil.
 Argument CYCLE-DATA is the list of cycle definitions to search."
   (declare (important-return-value t))
   (let ((cycle-data-index 0) ; Only for error messages.
@@ -260,7 +260,7 @@ Argument CYCLE-DATA is the list of cycle definitions to search."
                     (setq result (cons arg-words (cons beg end)))))))))))
       (incf cycle-data-index))
 
-    (or result (cons nil nil))))
+    result))
 
 (defun cycle-at-point--impl-cycle-get-data-for-mode ()
   "Return data associated with a major mode."
@@ -279,27 +279,19 @@ Argument CYCLE-DATA is the list of cycle definitions to search."
   "Cycle through word alternatives using CYCLE-INDEX.
 Argument FN-CACHE stores the result for reuse."
   (declare (important-return-value t))
-  (pcase-let ((`(,result-choices ,word-beg ,word-end) (or fn-cache '(nil nil nil))))
-    ;; Call when not cached.
-    (unless result-choices
-      (let ((cycle-data (cycle-at-point--impl-cycle-get-data-for-mode)))
-        (cond
-         ((null cycle-data)
-          (message "No cycle for mode %S" major-mode))
-         (t
-          (pcase-let ((`(,words . (,beg . ,end)) (cycle-at-point--cycle-words cycle-data)))
-            (cond
-             ((null words)
-              (message "No cycleable word found at point"))
-             (t
-              (setq result-choices words)
-              (setq word-beg beg)
-              (setq word-end end)))))))
+  ;; Call when not cached.
+  (unless fn-cache
+    (let ((cycle-data (cycle-at-point--impl-cycle-get-data-for-mode)))
+      (cond
+       ((null cycle-data)
+        (message "No cycle for mode %S" major-mode))
+       (t
+        (setq fn-cache (cycle-at-point--cycle-words cycle-data))
+        (unless fn-cache
+          (message "No cycleable word found at point"))))))
 
-      (when result-choices
-        (setq fn-cache (list result-choices word-beg word-end))))
-
-    (when result-choices
+  (when fn-cache
+    (pcase-let ((`(,result-choices . (,word-beg . ,word-end)) fn-cache))
       (let ((word-at-index (nth (mod cycle-index (length result-choices)) result-choices)))
         (recomplete-replace-in-region word-at-index word-beg word-end))
 
