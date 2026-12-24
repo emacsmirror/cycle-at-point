@@ -87,12 +87,47 @@ Each list item can contain keyword/value pairs:
 ;; ---------------------------------------------------------------------------
 ;; Private Functions
 
+(defun cycle-at-point--call (fn)
+  "Return the result of calling FN, keeping the point & match data."
+  (declare (important-return-value t))
+  (save-match-data (save-excursion (funcall fn))))
+
+(defun cycle-at-point--parse-arguments (item)
+  "Return (WORDS . CASE-FOLD) from the keyword arguments of ITEM."
+  (declare (important-return-value t))
+  (let ((words nil)
+        (case-fold nil))
+    ;; May be callable.
+    (when (functionp item)
+      (setq item (cycle-at-point--call item)))
+
+    (while item
+      (let ((key (pop item)))
+        (unless (keywordp key)
+          (user-error "All arguments must be keyword, value pairs, found %S" (type-of key)))
+        (unless item
+          (user-error "Keyword argument %S has no value" key))
+        (let ((v (pop item)))
+          (pcase key
+            (:data
+             ;; May be callable.
+             (when (functionp v)
+               (setq v (cycle-at-point--call v)))
+             (unless (and (listp v) (seq-every-p #'stringp v))
+               (user-error "Expected `:data' to be a list of strings, found %S" v))
+             (setq words v))
+            (:case-fold
+             (unless (booleanp v)
+               (user-error "Expected `:case-fold' to be nil or t"))
+             (setq case-fold v))
+            (_ (user-error "Unknown argument %S" key))))))
+    (cons words case-fold)))
+
 (defun cycle-at-point--cycle-words (cycle-data)
   "Return (WORDS . (BEG . END)) for cycleable thing at point, or nil.
 Argument CYCLE-DATA is the list of cycle definitions to search."
   (declare (important-return-value t))
   (let ((cycle-data-index 0) ; Only for error messages.
-        (prefix "cycle-at-point")
         (pt (point))
         (line-beg (pos-bol))
         (line-end (pos-eol))
@@ -100,75 +135,13 @@ Argument CYCLE-DATA is the list of cycle definitions to search."
         (result nil))
 
     (while (and (null result) cycle-data)
-      ;; Extract keyword arguments from `arg-data'.
-      (let ((arg-data (pop cycle-data))
-
-            (arg-case-fold nil)
-            (arg-words nil))
-
-        ;; May be callable.
-        (when (functionp arg-data)
-          (condition-case-unless-debug err
-              (save-match-data
-                (save-excursion
-                  (unless (eq (point) pt)
-                    (error "Internal error, unexpected point motion"))
-                  (setq arg-data (funcall arg-data))))
-            (error
-             (user-error "%s: (error at index %d) unable to use callback (%S)"
-                         prefix
-                         cycle-data-index
-                         err))))
-
-        ;; Parse arguments.
-        (while arg-data
-          (let ((arg-current (pop arg-data)))
-            (cond
-             ((keywordp arg-current)
-              (unless arg-data
-                (user-error "%s: (error at index %d) keyword argument %S has no value"
-                            prefix
-                            cycle-data-index
-                            arg-current))
-              (let ((v (pop arg-data)))
-                (pcase arg-current
-                  (:data
-                   (cond
-                    ;; Callback to generate data.
-                    ((functionp v)
-                     (condition-case-unless-debug err
-                         (save-match-data
-                           (save-excursion
-                             (unless (eq (point) pt)
-                               (error "Internal error, unexpected point motion"))
-                             (setq v (funcall v))
-                             (unless (listp v)
-                               (error "Expected a list of strings, not %S: %S" (type-of v) v))))
-                       (error
-                        (user-error "%s: (error at index %d) :data callback failure %S"
-                                    prefix
-                                    cycle-data-index
-                                    err))))
-                    ((listp v)
-                     nil) ; Valid: list of strings, continue.
-                    (t
-                     (user-error "%s: expected `:data' to be a list of strings, found %S"
-                                 prefix
-                                 (type-of v))))
-                   (setq arg-words v))
-                  (:case-fold
-                   (cond
-                    ((memq v '(nil t))
-                     nil) ; Valid boolean, continue.
-                    (t
-                     (user-error "%s: expected `:case-fold' to be nil or t" prefix)))
-                   (setq arg-case-fold v))
-                  (_ (user-error "%s: unknown argument %S" prefix arg-current)))))
-             (t
-              (user-error
-               "%s: (error at index %d) all arguments must be keyword, value pairs, found %S"
-               prefix cycle-data-index (type-of arg-current))))))
-        ;; Done parsing arguments.
+      (pcase-let ((`(,arg-words . ,arg-case-fold)
+                   (condition-case-unless-debug err
+                       (cycle-at-point--parse-arguments (pop cycle-data))
+                     (error
+                      (user-error "cycle-at-point: (error at index %d) %s"
+                                  cycle-data-index
+                                  (error-message-string err))))))
 
         (let* ((case-fold-search arg-case-fold)
                (words-max 0)
