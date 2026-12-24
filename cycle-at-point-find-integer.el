@@ -61,7 +61,7 @@ Optional keyword ARGS:
   (let ((supported-bases (plist-get args :bases))
         (underscore-sep (plist-get args :underscore-sep))
         (any-chars "")
-        (any-prefix "")
+        (any-prefix nil) ; Nil when none of the bases use a prefix.
         (pt-init (point))
         (pt-beg (pos-bol))
         (result nil))
@@ -99,7 +99,7 @@ Optional keyword ARGS:
             (c-is-upper nil)
             (c-search nil))
 
-        (when (looking-at (concat "0[" any-prefix "]"))
+        (when (and any-prefix (looking-at (concat "0[" any-prefix "]")))
           (setq c (char-after (1+ (point))))
           (unless (string-equal (downcase (char-to-string c)) (char-to-string c))
             (setq c-is-upper t))

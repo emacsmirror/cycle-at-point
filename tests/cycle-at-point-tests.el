@@ -25,6 +25,7 @@
 
 (add-to-list 'load-path (concat (file-name-directory load-file-name) ".."))
 (require 'cycle-at-point)
+(require 'cycle-at-point-find-integer)
 
 
 ;; ---------------------------------------------------------------------------
@@ -68,6 +69,14 @@
 (ert-deftest-decl-pair c-less-equal "(A)>=(B)" "(A)<=(B)" 3 'c-mode)
 (ert-deftest-decl-pair c-equals "(A)!=(B)" "(A)==(B)" 3 'c-mode)
 (ert-deftest-decl-pair c-greater "A>B" "A<B" 1 'c-mode)
+
+(ert-deftest number-base-10-only ()
+  "Check finding an integer when none of the bases use a prefix."
+  (with-temp-buffer
+    (insert "10")
+    (goto-char (point-min))
+    (should
+     (equal (list :data (list "10")) (cycle-at-point-find-integer-bases :bases (list 10))))))
 
 (ert-deftest-decl-pair py-number-decimal-to-nex "65536" "0x10000" 0 'python-mode)
 (ert-deftest-decl-pair py-number-binary-to-octal "0b101010" "0o52" 0 'python-mode)
