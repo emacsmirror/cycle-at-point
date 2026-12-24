@@ -100,10 +100,9 @@ Optional keyword ARGS:
             (c-search nil))
 
         (when (and any-prefix (looking-at (concat "0[" any-prefix "]")))
-          (setq c (char-after (1+ (point))))
-          (unless (string-equal (downcase (char-to-string c)) (char-to-string c))
-            (setq c-is-upper t))
-          (setq c (string-to-char (downcase (char-to-string c))))
+          (let ((c-orig (aref (match-string-no-properties 0) 1)))
+            (setq c (downcase c-orig))
+            (setq c-is-upper (not (eq c c-orig))))
           ;; Skip the prefix.
           (forward-char 2))
 
