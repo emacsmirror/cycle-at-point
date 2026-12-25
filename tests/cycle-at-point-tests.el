@@ -16,6 +16,8 @@
 
 ;;; Code:
 
+(require 'ert-x) ; `ert-with-message-capture'.
+
 
 ;; ---------------------------------------------------------------------------
 ;; Setup Environment
@@ -80,6 +82,18 @@
 
 (ert-deftest-decl-pair py-number-decimal-to-nex "65536" "0x10000" 0 'python-mode)
 (ert-deftest-decl-pair py-number-binary-to-octal "0b101010" "0o52" 0 'python-mode)
+
+;; ---------------------------------------------------------------------------
+;; Test (Presets)
+
+(ert-deftest preset-not-found ()
+  "Check a missing preset is reported, unless QUIET is set."
+  (ert-with-message-capture messages
+    (should (null (cycle-at-point-preset "does-not-exist")))
+    (should (string-search "preset \"does-not-exist\" not found" messages)))
+  (ert-with-message-capture messages
+    (should (null (cycle-at-point-preset "does-not-exist" t)))
+    (should (string-empty-p messages))))
 
 (provide 'cycle-at-point-tests)
 ;; Local Variables:

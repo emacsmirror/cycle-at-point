@@ -290,7 +290,14 @@ when the preset is not found."
             (symbol-name major-mode)))))
   (let ((preset-sym (intern (concat "cycle-at-point-preset-" preset-id))))
     (when (condition-case err
-              (require preset-sym nil 'noerror)
+              (cond
+               ((require preset-sym nil 'noerror)
+                t)
+               (quiet
+                nil)
+               (t
+                (message "cycle-at-point: preset %S not found!" preset-id)
+                nil))
             (error
              (lwarn
               'cycle-at-point
