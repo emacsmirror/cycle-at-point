@@ -9,6 +9,18 @@
 
 ;;; Code:
 
+(require 'seq) ; `seq-filter' & `seq-find'.
+
+;; ---------------------------------------------------------------------------
+;; Private Variables
+
+(defconst cycle-at-point-find-integer--bases
+  '((2 ?b "0-1") (8 ?o "0-7") (10 nil "0-9") (16 ?x "0-9a-fA-F"))
+  "List of (BASE PREFIX DIGITS), in the order they're cycled.
+PREFIX is the lower-case character that follows the zero, nil when there is no prefix.
+DIGITS is the range of digits to use in a regular expression.")
+
+
 ;; ---------------------------------------------------------------------------
 ;; Private Functions
 
@@ -58,7 +70,10 @@ Optional keyword ARGS:
 `:underscore-sep'
   When non-nil, ignore underscores."
   (declare (important-return-value t))
-  (let ((supported-bases (plist-get args :bases))
+  (let ((supported-bases
+         (seq-filter
+          (lambda (item) (memq (car item) (plist-get args :bases)))
+          cycle-at-point-find-integer--bases))
         (underscore-sep (plist-get args :underscore-sep))
         (any-chars "")
         (any-prefix nil) ; Nil when none of the bases use a prefix.
@@ -66,19 +81,10 @@ Optional keyword ARGS:
         (pt-beg (pos-bol))
         (result nil))
 
-    (dolist (base supported-bases)
-      (cond
-       ((eq base 2)
-        (setq any-prefix (concat any-prefix "bB"))
-        (setq any-chars (concat any-chars "0-1")))
-       ((eq base 8)
-        (setq any-prefix (concat any-prefix "oO"))
-        (setq any-chars (concat any-chars "0-7")))
-       ((eq base 10)
-        (setq any-chars (concat any-chars "0-9")))
-       ((eq base 16)
-        (setq any-prefix (concat any-prefix "xX"))
-        (setq any-chars (concat any-chars "0-9a-fA-F")))))
+    (pcase-dolist (`(,_ ,prefix ,digits) supported-bases)
+      (when prefix
+        (setq any-prefix (concat any-prefix (string prefix (upcase prefix)))))
+      (setq any-chars (concat any-chars digits)))
 
     (save-excursion
       ;; Important not to skip over non-numbers.
@@ -93,7 +99,7 @@ Optional keyword ARGS:
                                      "")))
                                   pt-beg))
         (goto-char pt-init))
-      (let ((base 10)
+      (let ((base nil)
             (pt-start (point))
             (c nil)
             (c-is-upper nil)
@@ -106,21 +112,10 @@ Optional keyword ARGS:
           ;; Skip the prefix.
           (forward-char 2))
 
-        (cond
-         ((eq c ?b)
-          (setq base 2)
-          (setq digits "0-1"))
-         ((eq c ?o)
-          (setq base 8)
-          (setq digits "0-7"))
-         ((null c)
-          (setq base 10)
-          (setq digits "0-9"))
-         ((eq c ?x)
-          (setq base 16)
-          (setq digits "0-9a-fA-F"))
-         (t
-          (error "Internal error: unhandled prefix character %S" c)))
+        ;; Without a prefix this is base 10.
+        (pcase-setq `(,base ,_ ,digits)
+                    (seq-find
+                     (lambda (item) (eq c (nth 1 item))) cycle-at-point-find-integer--bases))
 
         (cond
          ;; A number that follows an underscore is part of an identifier, e.g. "foo_12".
@@ -138,20 +133,19 @@ Optional keyword ARGS:
                 (setq text-eval (string-replace "_" "" text-eval)))
 
               (let ((num (string-to-number text-eval base)))
-                (dolist (base-data (list (cons 16 "0x") (cons 10 "") (cons 8 "0o") (cons 2 "0b")))
-                  (let ((base-iter (car base-data))
-                        (base-prefix (cdr base-data)))
-                    ;; If this base is supported.
-                    (when (member base-iter supported-bases)
-                      (push (cond
-                             ((eq base base-iter)
-                              text)
-                             (t
-                              (when c-is-upper
-                                (setq base-prefix (upcase base-prefix)))
-                              (concat
-                               base-prefix (cycle-at-point-find-integer--format num 1 base-iter))))
-                            result)))))))))))
+                (setq result
+                      (mapcar
+                       (pcase-lambda (`(,base-iter ,prefix ,_))
+                         (cond
+                          ((eq base base-iter)
+                           text)
+                          (t
+                           (when (and prefix c-is-upper)
+                             (setq prefix (upcase prefix)))
+                           (concat
+                            (and prefix (string ?0 prefix))
+                            (cycle-at-point-find-integer--format num 1 base-iter)))))
+                       supported-bases)))))))))
     (list :data result)))
 
 (provide 'cycle-at-point-find-integer)
