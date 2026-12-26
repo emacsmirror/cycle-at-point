@@ -90,6 +90,10 @@
 (ert-deftest-decl-pair py-underscore-not-number "for _ in x:" "for _ in x:" 4 'python-mode)
 (ert-deftest-decl-pair c-underscore-not-number "foo_bar" "foo_bar" 3 'c-mode)
 
+;; Numbers ending an identifier aren't integers, leave the text as-is.
+(ert-deftest-decl-pair c-identifier-number-suffix "foo_12" "foo_12" 4 'c-mode)
+(ert-deftest-decl-pair c-identifier-hex-suffix "foo_0x1F" "foo_0x1F" 4 'c-mode)
+
 ;; ---------------------------------------------------------------------------
 ;; Test (Presets)
 

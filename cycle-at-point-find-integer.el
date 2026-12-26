@@ -122,11 +122,15 @@ Optional keyword ARGS:
          (t
           (error "Internal error: unhandled prefix character %S" c)))
 
-        ;; Always require a digit, otherwise a lone "_" would be read as zero.
-        ;; A separator may directly follow the prefix, e.g. "0x_ff".
-        (when (looking-at
-               (concat
-                (and underscore-sep c "_?") "[" digits "][" digits (and underscore-sep "_") "]*"))
+        (cond
+         ;; A number that follows an underscore is part of an identifier, e.g. "foo_12".
+         ((eq (char-before pt-start) ?_)
+          nil)
+         ;; Always require a digit, otherwise a lone "_" would be read as zero.
+         ;; A separator may directly follow the prefix, e.g. "0x_ff".
+         ((looking-at
+           (concat
+            (and underscore-sep c "_?") "[" digits "][" digits (and underscore-sep "_") "]*"))
           (let ((text (buffer-substring-no-properties pt-start (match-end 0))))
             ;; Strip prefix, also remove "_"
             (let ((text-eval (substring text (- (point) pt-start) nil)))
@@ -147,7 +151,7 @@ Optional keyword ARGS:
                                 (setq base-prefix (upcase base-prefix)))
                               (concat
                                base-prefix (cycle-at-point-find-integer--format num 1 base-iter))))
-                            result))))))))))
+                            result)))))))))))
     (list :data result)))
 
 (provide 'cycle-at-point-find-integer)
