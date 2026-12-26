@@ -106,6 +106,26 @@
     (should (null (cycle-at-point-preset "does-not-exist" t)))
     (should (string-empty-p messages))))
 
+(ert-deftest preset-override ()
+  "Check the override is used instead of the preset for the major mode."
+  (let ((cycle-at-point-preset-override "python-mode"))
+    (with-temp-buffer
+      (buffer-enable-undo)
+      (insert "True")
+      (goto-char (point-min))
+      (call-interactively 'cycle-at-point)
+      (should (equal "False" (buffer-string))))))
+
+(ert-deftest preset-override-not-found ()
+  "Check a missing override is an error, without using another preset."
+  (let ((cycle-at-point-preset-override "does-not-exist"))
+    (with-temp-buffer
+      (buffer-enable-undo)
+      (insert "monday")
+      (goto-char (point-min))
+      (should-error (call-interactively 'cycle-at-point) :type 'user-error)
+      (should (equal "monday" (buffer-string))))))
+
 (provide 'cycle-at-point-tests)
 ;; Local Variables:
 ;; fill-column: 99

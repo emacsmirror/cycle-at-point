@@ -63,7 +63,8 @@
 
 (defcustom cycle-at-point-preset-override nil
   "The preset name to use, when nil the `major-mode' name is used.
-You may wish to override this value to use a preset from a different major mode."
+You may wish to override this value to use a preset from a different major mode.
+Cycling raises an error when this preset can't be loaded."
   :type '(choice (const nil) string))
 
 (defvar-local cycle-at-point-list nil
@@ -244,6 +245,11 @@ Argument CYCLE-DATA is the list of cycle definitions to search."
    (t
     (let ((preset (cycle-at-point-preset nil t)))
       (unless preset
+        ;; Don't fall back to another preset when one was explicitly requested.
+        (when cycle-at-point-preset-override
+          (user-error
+           "cycle-at-point: unable to load preset %S from `cycle-at-point-preset-override'"
+           cycle-at-point-preset-override))
         ;; TODO: detect language.
         (setq preset (cycle-at-point-preset "lang-en")))
       preset))))
