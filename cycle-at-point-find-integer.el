@@ -97,7 +97,7 @@ Optional keyword ARGS:
             (pt-start (point))
             (c nil)
             (c-is-upper nil)
-            (c-search nil))
+            (digits nil))
 
         (when (and any-prefix (looking-at (concat "0[" any-prefix "]")))
           (let ((c-orig (aref (match-string-no-properties 0) 1)))
@@ -109,20 +109,24 @@ Optional keyword ARGS:
         (cond
          ((eq c ?b)
           (setq base 2)
-          (setq c-search "[0-1_]+"))
+          (setq digits "0-1"))
          ((eq c ?o)
           (setq base 8)
-          (setq c-search "[0-7_]+"))
+          (setq digits "0-7"))
          ((null c)
           (setq base 10)
-          (setq c-search "[0-9_]+"))
+          (setq digits "0-9"))
          ((eq c ?x)
           (setq base 16)
-          (setq c-search "[0-9_a-fA-F]+"))
+          (setq digits "0-9a-fA-F"))
          (t
           (error "Internal error: unhandled prefix character %S" c)))
 
-        (when (looking-at c-search)
+        ;; Always require a digit, otherwise a lone "_" would be read as zero.
+        ;; A separator may directly follow the prefix, e.g. "0x_ff".
+        (when (looking-at
+               (concat
+                (and underscore-sep c "_?") "[" digits "][" digits (and underscore-sep "_") "]*"))
           (let ((text (buffer-substring-no-properties pt-start (match-end 0))))
             ;; Strip prefix, also remove "_"
             (let ((text-eval (substring text (- (point) pt-start) nil)))

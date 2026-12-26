@@ -82,6 +82,13 @@
 
 (ert-deftest-decl-pair py-number-decimal-to-nex "65536" "0x10000" 0 'python-mode)
 (ert-deftest-decl-pair py-number-binary-to-octal "0b101010" "0o52" 0 'python-mode)
+(ert-deftest-decl-pair py-number-underscore-sep "1_000" "0x3E8" 0 'python-mode)
+(ert-deftest-decl-pair py-number-underscore-after-prefix "0x_ff" "0b11111111" 0 'python-mode)
+(ert-deftest-decl-pair c++-number-literal-suffix "12_km" "0xC_km" 0 'c++-mode)
+
+;; Underscores without digits aren't numbers, leave the text as-is.
+(ert-deftest-decl-pair py-underscore-not-number "for _ in x:" "for _ in x:" 4 'python-mode)
+(ert-deftest-decl-pair c-underscore-not-number "foo_bar" "foo_bar" 3 'c-mode)
 
 ;; ---------------------------------------------------------------------------
 ;; Test (Presets)
